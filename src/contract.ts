@@ -55,11 +55,21 @@ export type DraftResult = { draft_id: string; original_post_id: string; mode: 'o
 export interface PublishResult { published: true; post_id: string; url: string }
 export interface NewPageResult { page_id: string; post_type: string; publish_mode: string; status: string; post_url: string | null }
 
+// The values SentriSK saw when it read the post. A field whose current value differs gives 409 conflict,
+// so a change made on the site after SentriSK read the page is never overwritten silently.
+export const ExpectedSchema = z.object({
+  title: z.string().optional(),
+  seo_title: z.string().optional(),
+  meta_description: z.string().optional(),
+}).optional();
+export type Expected = z.infer<typeof ExpectedSchema>;
+
 export const PatchSchema = z.object({
   seo_title: z.string().max(300).optional(),
   meta_description: z.string().max(1000).optional(),
   form_id: z.string().uuid().nullable().optional(),
   replace_form: z.boolean().optional(),
+  expected: ExpectedSchema,
 });
 export type Patch = z.infer<typeof PatchSchema>;
 
@@ -72,6 +82,7 @@ export const DraftSchema = z.object({
   enhancement_id: z.string().max(100).optional(),
   mode: z.enum(['new', 'overwrite', 'publish_now']).optional(),
   form_id: z.string().uuid().nullable().optional(),
+  expected: ExpectedSchema,
 });
 export type Draft = z.infer<typeof DraftSchema>;
 

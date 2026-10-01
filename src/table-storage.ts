@@ -1,4 +1,4 @@
-import type { Capability, Draft, DraftResult, PageRef, Patch, PatchField, PatchResult, PostDetail, PostSummary, QueuedResult, Storage, WriteMode } from './contract.js';
+import type { Capability, Draft, DraftResult, Expected, PageRef, Patch, PatchField, PatchResult, PostDetail, PostSummary, QueuedResult, Storage, WriteMode } from './contract.js';
 import { ContractError } from './errors.js';
 import { applyFormChange, parseFormMarkers } from './markers.js';
 
@@ -34,6 +34,7 @@ const str = (v: unknown): string => (v === null || v === undefined ? '' : String
 const stripTags = (html: string) => html.replace(/<[^>]*>/g, ' ');
 const countWords = (html: string) => stripTags(html).trim().split(/\s+/).filter(Boolean).length;
 const unique = <T>(xs: T[]) => [...new Set(xs)];
+const MAX_GUARD_LENGTH = 512;
 
 export function createTableStorage(cfg: TableStorageConfig): Storage {
   if (cfg.writeMode === 'queue' && !cfg.proposals) throw new Error('writeMode "queue" requires a proposals store');
@@ -82,14 +83,32 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
     return { lang, key, row };
   }
 
+  function checkExpected(row: Row, c: LanguageColumns, expected: Expected) {
+    if (!expected) return;
+    const fields: Array<[keyof NonNullable<Expected>, string]> = [['title', c.title], ['seo_title', c.seo_title], ['meta_description', c.meta_description]];
+    for (const [field, col] of fields) {
+      const want = expected[field];
+      if (want !== undefined && want !== str(row[col])) throw new ContractError('conflict');
+    }
+  }
+
   // Queue mode: insert a proposal. Direct mode: guarded update; returns null on success.
+  // Long values (page content) are never guarded by value: PostgREST filters travel in the URL.
+  // They are covered by the modified column when one is configured.
   async function write(id: string, lang: string, key: string, row: Row, changes: Row, enhancementId: string | null): Promise<QueuedResult | null> {
-    const guard: Row = {};
-    for (const col of Object.keys(changes)) guard[col] = row[col] ?? null;
+    const original: Row = {};
+    for (const col of Object.keys(changes)) original[col] = row[col] ?? null;
     if (cfg.writeMode === 'queue') {
-      const proposal_id = await (cfg.proposals as ProposalStore).insert({ post_id: id, lang, fields: changes, original: guard, enhancement_id: enhancementId });
+      const proposal_id = await (cfg.proposals as ProposalStore).insert({ post_id: id, lang, fields: changes, original, enhancement_id: enhancementId });
       return { queued: true, proposal_id };
     }
+    const guard: Row = {};
+    let skippedLong = false;
+    for (const [col, val] of Object.entries(original)) {
+      if (typeof val === 'string' && val.length > MAX_GUARD_LENGTH) skippedLong = true;
+      else guard[col] = val;
+    }
+    if (skippedLong && cfg.modified) guard[cfg.modified] = row[cfg.modified] ?? null;
     const n = await cfg.table.updateGuarded(cfg.key, key, changes, guard);
     if (n === 0) throw new ContractError('conflict');
     return null;
@@ -173,6 +192,7 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
     async patch(id, p: Patch): Promise<PatchResult> {
       const { lang, key, row } = await load(id);
       const c = cols(lang);
+      checkExpected(row, c, p.expected);
       const changes: Row = {};
       const updated: PatchField[] = [];
       if (p.seo_title !== undefined && p.seo_title !== str(row[c.seo_title])) { changes[c.seo_title] = p.seo_title; updated.push('seo_title'); }
@@ -191,6 +211,7 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
       if (cfg.writeMode === 'direct' && d.mode === 'new') throw new ContractError('not_supported');
       const { lang, key, row } = await load(d.post_id);
       const c = cols(lang);
+      checkExpected(row, c, d.expected);
       const changes: Row = {};
       if (d.title !== undefined && d.title !== str(row[c.title])) changes[c.title] = d.title;
       if (d.seo_title !== undefined && d.seo_title !== str(row[c.seo_title])) changes[c.seo_title] = d.seo_title;

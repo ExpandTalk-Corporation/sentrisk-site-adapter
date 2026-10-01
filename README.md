@@ -21,7 +21,7 @@ The adapter exposes the SentriSK site contract v1. SentriSK uses it to read your
 ## Write modes
 
 - `queue`: SentriSK proposals are stored in `sentrisk_proposals` and never applied automatically.
-- `direct`: SentriSK writes. Each write is guarded, so a field that changed after SentriSK read it gives `409 conflict`.
+- `direct`: SentriSK writes. SentriSK sends the values it saw (`expected`); a title, SEO title or meta description that changed on the site since then gives `409 conflict`. Each write is also guarded against a change between read and write; long content is guarded through the `modified` column, so configure it.
 
 ## Forms
 

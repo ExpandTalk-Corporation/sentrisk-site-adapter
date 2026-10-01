@@ -23,7 +23,11 @@ export async function runContractSuite(opts: { apiUrl: string; key: string; fetc
   const caps = Array.isArray(health.body?.capabilities) ? (health.body?.capabilities as string[]) : [];
   check('health',
     health.status === 200 && health.body?.contract === CONTRACT_VERSION && ['direct', 'queue'].includes(String(health.body?.write_mode)),
-    health.status === 200 ? `contract=${String(health.body?.contract)} write_mode=${String(health.body?.write_mode)}` : `HTTP ${health.status}: /ci/health missing (WordPress plugin < 2.9.0, or adapter not deployed)`);
+    health.status === 200
+      ? `contract=${String(health.body?.contract)} write_mode=${String(health.body?.write_mode)}`
+      : health.status === 401
+        ? 'HTTP 401: the key was rejected, or the Supabase function was deployed without --no-verify-jwt'
+        : `HTTP ${health.status}: /ci/health missing (WordPress plugin < 2.9.0, or adapter not deployed)`);
   if (health.status !== 200) return checks;
 
   const noKey = await call(ctx, '/ci/health', {}, null);

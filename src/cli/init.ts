@@ -40,6 +40,16 @@ export async function runInit(opts: { dir: string; now?: Date; log?: (s: string)
   writeFileSync(join(opts.dir, migPath), read('sentrisk_proposals.sql'));
   written.push(migPath);
 
+  // SentriSK calls the function without a Supabase JWT; config.toml keeps that true for every later deploy.
+  const tomlPath = join(opts.dir, 'supabase', 'config.toml');
+  const tomlBlock = '[functions.sentrisk-ci]\nverify_jwt = false\n';
+  const toml = existsSync(tomlPath) ? readFileSync(tomlPath, 'utf8') : null;
+  if (toml === null) log('No supabase/config.toml found: deploy sentrisk-ci with --no-verify-jwt every time.');
+  else if (!/^\[functions\.sentrisk-ci\]\s*$/m.test(toml)) {
+    appendFileSync(tomlPath, (toml.endsWith('\n') ? '\n' : '\n\n') + tomlBlock);
+    written.push('supabase/config.toml');
+  }
+
   const section = read('agent-section.md');
   for (const file of ['CLAUDE.md', 'AGENTS.md']) {
     const path = join(opts.dir, file);
