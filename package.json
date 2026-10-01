@@ -4,23 +4,71 @@
   "description": "Connect AI-built sites (Claude Code, Codex) to SentriSK: content contract, forms and components",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=20" },
-  "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./supabase": { "types": "./dist/supabase/index.d.ts", "import": "./dist/supabase/index.js" },
-    "./react": { "types": "./dist/react/index.d.ts", "import": "./dist/react/index.js" },
-    "./testing": { "types": "./dist/testing.d.ts", "import": "./dist/testing.js" }
+  "author": "Expandtalk Corporation",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ExpandTalk-Corporation/sentrisk-site-adapter.git"
   },
-  "bin": { "sentrisk-site-adapter": "dist/cli/index.js" },
-  "files": ["dist", "templates", "README.md"],
+  "homepage": "https://github.com/ExpandTalk-Corporation/sentrisk-site-adapter#readme",
+  "bugs": {
+    "url": "https://github.com/ExpandTalk-Corporation/sentrisk-site-adapter/issues"
+  },
+  "keywords": [
+    "sentrisk",
+    "seo",
+    "forms",
+    "supabase",
+    "ai-sites",
+    "content"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./supabase": {
+      "types": "./dist/supabase/index.d.ts",
+      "import": "./dist/supabase/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    }
+  },
+  "bin": {
+    "sentrisk-site-adapter": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
-  "dependencies": { "zod": "^3.23.8" },
-  "peerDependencies": { "react": ">=18" },
-  "peerDependenciesMeta": { "react": { "optional": true } },
+  "dependencies": {
+    "zod": "^3.23.8"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
     "@testing-library/react": "^16.0.1",
@@ -32,5 +80,8 @@
     "tsup": "^8.3.0",
     "typescript": "^5.6.3",
     "vitest": "^2.1.3"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
