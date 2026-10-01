@@ -36,6 +36,17 @@ const countWords = (html: string) => stripTags(html).trim().split(/\s+/).filter(
 const unique = <T>(xs: T[]) => [...new Set(xs)];
 const MAX_GUARD_LENGTH = 512;
 
+// Candidate strings a stored URL/path column might equal for a given target url: the raw target,
+// its pathname, the pathname with trailing slashes trimmed, and that trimmed form with one slash
+// added back. Shared by createTableStorage's resolve() and withStaticPages() so both accept the
+// same with/without-trailing-slash and absolute/relative variations. Returns null for an unparsable target.
+export function urlResolveCandidates(target: string, baseUrl: string): string[] | null {
+  let path: string;
+  try { path = new URL(target, baseUrl).pathname; } catch { return null; }
+  const trimmed = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  return unique([target, path, trimmed, trimmed === '/' ? '/' : trimmed + '/']);
+}
+
 export function createTableStorage(cfg: TableStorageConfig): Storage {
   if (cfg.writeMode === 'queue' && !cfg.proposals) throw new Error('writeMode "queue" requires a proposals store');
   const langs = Object.keys(cfg.languages);
@@ -173,10 +184,8 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
     },
 
     async resolve(target) {
-      let path: string;
-      try { path = new URL(target, cfg.baseUrl).pathname; } catch { return null; }
-      const trimmed = path.length > 1 ? path.replace(/\/+$/, '') : path;
-      const candidates = unique([target, path, trimmed, trimmed === '/' ? '/' : trimmed + '/']);
+      const candidates = urlResolveCandidates(target, cfg.baseUrl);
+      if (!candidates) return null;
       for (const l of langs) {
         for (const candidate of candidates) {
           const row = await cfg.table.findOne(cols(l).url, candidate, columns);

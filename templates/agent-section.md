@@ -8,3 +8,4 @@ This site is connected to SentriSK through `@sentrisk/site-adapter`.
 - Forms: content may contain `<!-- sentrisk:form id="<uuid>" -->` markers. Render them with `renderSentriskMarkers(html)` from `@sentrisk/site-adapter` and load `https://www.sentrisk.se/sentrisk-embed.js` once on the page. Alternatively render `<SentriskForm id="…" />` from `@sentrisk/site-adapter/react`.
 - Slots: `<SentriskForm site="<SentriSK project id>" slot="contact" />` shows the form that is chosen for that slot in SentriSK. Never hard-code a form id into a slot.
 - List the forms placed on this site: `npx @sentrisk/site-adapter forms --site <SentriSK project id> --key <key>`.
+- Code-only pages (a page with no row in the content table, like `/kontakt`) get forms via `withStaticPages()` plus `<SentriskForm site slot="…" />` in the page template — no rebuild needed to change which form is shown.

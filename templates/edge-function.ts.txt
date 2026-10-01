@@ -23,4 +23,13 @@ const storage = supabaseStorage({
   // slots: (row, lang) => ['contact'], // template slots where SentriSK may place a form
 });
 
+// CODE-ONLY PAGES: pages that only exist in this repo (e.g. /kontakt) can still get a form slot,
+// via withStaticPages(). Uncomment and list them; render <SentriskForm site slot="..." /> in the
+// page template. See the README section "Pages from the code".
+// import { withStaticPages } from 'npm:@sentrisk/site-adapter@^0.1.0';
+// const storageWithStaticPages = withStaticPages(storage, [
+//   { path: '/kontakt', lang: 'sv', title: 'Kontakt', pair: '/en/contact', slots: ['kontakt'] },
+//   { path: '/en/contact', lang: 'en', title: 'Contact', pair: '/kontakt', slots: ['kontakt'] },
+// ], { baseUrl: 'https://example.com' });
+
 Deno.serve(createSentriskHandler({ key: Deno.env.get('SENTRISK_CI_KEY'), storage, platform: 'vite-react' }));

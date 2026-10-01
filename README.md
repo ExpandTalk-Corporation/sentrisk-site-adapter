@@ -36,6 +36,22 @@ Inline forms placed from SentriSK appear in content as `<!-- sentrisk:form id="�
 
 List the forms on your site with `npx @sentrisk/site-adapter forms --site <project id> --key <key>`.
 
+## Pages from the code (`withStaticPages`)
+
+Many sites have pages that only exist in the code, for example `/kontakt`, and still need a form. `withStaticPages` wraps any `Storage` so those pages show up alongside its real posts, with no new row needed on the site's side:
+
+```ts
+import { withStaticPages } from '@sentrisk/site-adapter';
+
+const storage = withStaticPages(supabaseStorage({ /* … */ }), [
+  { path: '/kontakt', lang: 'sv', title: 'Kontakt', pair: '/en/contact', slots: ['kontakt'] },
+  { path: '/en/contact', lang: 'en', title: 'Contact', pair: '/kontakt', slots: ['kontakt'] },
+], { baseUrl: 'https://example.com' });
+```
+
+- The id is `static:{lang}:{path}`. These pages appear in `listPosts`, `listPages`, `resolve` and `getPost`, with `type: 'static'`, empty content and `components` listing each slot.
+- They cannot be written to: `patch`, `createDraft` and `publish` give `405 not_supported` for a static id. Placing a form on one is a SentriSK database change only — render `<SentriskForm site="<project id>" slot="kontakt" />` in the page template and the site needs no rebuild.
+
 ## Other platforms
 
 `createSentriskHandler` takes a Web `Request` and returns a `Response`, so it runs in Astro endpoints, Vercel, Netlify and Cloudflare Workers too. Implement `Storage`, or use `createTableStorage` with your own `Table`. `@sentrisk/site-adapter/testing` has a memory storage for tests.
