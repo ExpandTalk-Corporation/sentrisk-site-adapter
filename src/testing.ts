@@ -1,6 +1,7 @@
 import type { Capability, Draft, DraftResult, NewPage, NewPageResult, Patch, PatchField, PatchResult, PostDetail, Storage, WriteMode } from './contract.js';
 import { ContractError } from './errors.js';
 import { applyFormChange, parseFormMarkers } from './markers.js';
+import type { ProposalInput, ProposalStore, Row, Table } from './table-storage.js';
 
 export interface MemoryProposal { id: string; post_id: string; fields: Record<string, unknown> }
 
@@ -98,6 +99,45 @@ export function createMemoryStorage(opts: { posts: PostDetail[]; writeMode?: Wri
       posts.push({ ...samplePost(), id, title: np.title, content: np.content, url: `https://example.com/${slug}` });
       const mode = np.publish_mode ?? 'draft';
       return { page_id: id, post_type: np.post_type ?? 'page', publish_mode: mode, status: mode, post_url: mode === 'publish' ? `https://example.com/${slug}` : null };
+    },
+  };
+}
+
+const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null);
+
+export function memoryTable(rows: Row[]): Table & { rows: Row[] } {
+  const data = rows.map((r) => ({ ...r }));
+  const pick = (r: Row, cols: string[]) => Object.fromEntries(cols.map((c) => [c, r[c] ?? null]));
+  return {
+    rows: data,
+    async count(col) { return data.filter((r) => r[col] != null).length; },
+    async list({ columns, notNullColumn, offset, limit, orderBy }) {
+      return data
+        .filter((r) => r[notNullColumn] != null)
+        .sort((a, b) => String(a[orderBy] ?? '').localeCompare(String(b[orderBy] ?? '')))
+        .slice(offset, offset + limit)
+        .map((r) => pick(r, columns));
+    },
+    async findOne(col, value, columns) {
+      const r = data.find((x) => x[col] === value);
+      return r ? pick(r, columns) : null;
+    },
+    async updateGuarded(keyCol, key, changes, guard) {
+      const hits = data.filter((r) => r[keyCol] === key && Object.entries(guard).every(([c, v]) => same(r[c], v)));
+      for (const r of hits) Object.assign(r, changes);
+      return hits.length;
+    },
+  };
+}
+
+export function memoryProposals(): ProposalStore & { items: Array<ProposalInput & { id: string }> } {
+  const items: Array<ProposalInput & { id: string }> = [];
+  return {
+    items,
+    async insert(p) {
+      const id = `prop-${items.length + 1}`;
+      items.push({ ...p, id });
+      return id;
     },
   };
 }
