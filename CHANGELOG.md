@@ -2,7 +2,7 @@
 
 ## 0.2.0 — 2026-10-07
 
-Optional capabilities for sites with their own content rules and source databases. The contract version stays `1`; a storage that does not opt in behaves exactly as in 0.1.0.
+Optional capabilities for sites with their own content rules and source databases. The contract version stays `1`; a storage that does not opt in behaves exactly as in 0.1.0 (the new routes `/ci/rules` and `/ci/sources` answer `405 not_supported`).
 
 - `withRules(storage, { name, documents })` — capability `rules`: `GET /ci/rules` returns the documents and a `version` (sha-256 of the documents, see `rulesVersion()`).
 - `withSources(storage, { search, get, excerpts })` — capability `sources`: `GET /ci/sources?q=&limit=` (1–20, never blocked sources), `GET /ci/sources/{id}` (blocked sources answer with `blocked`, `reason`, `superseded_by`), `GET /ci/sources/{id}/excerpts?q=&limit=` (1–12; `403 source_blocked` for a blocked source).

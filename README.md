@@ -93,6 +93,10 @@ const storageWithSources = withSources(storageWithRules, {
 
 `reliability` is `primary | secondary | tertiary | legendary`; `rights` is `public_domain | cc0 | cc_by | cc_by_sa | permission_granted | copyrighted | unknown`. Database `null`s are fine. A source with `reason`, `superseded_by` or `blocked: true` is treated as blocked and dropped from search even if `search` returns it.
 
+`get` and `excerpts` receive whatever string came in the URL, including the contract suite's verification request for an id that does not exist (`sentrisk-verify-does-not-exist`). A site whose ids are `uuid` or `integer` columns must return `null` from `get` for an id it cannot parse as that type, rather than letting the database call throw — an uncaught throw there becomes a `500`, not a `404`.
+
+Excerpts are filtered by comparing each excerpt's `source_id` to the id `get()` returned for that source: return ids in the same form (same case, string vs number) from both `get` and `excerpts`, or the comparison never matches and `excerpts` comes back empty.
+
 ## H1 and body
 
 - Map `h1` in every language to announce `h1`: `languages: { sv: { …, h1: 'h1_sv' }, en: { …, h1: 'h1_en' } }`. `patch` then accepts `h1` (guarded by `expected.h1`).
