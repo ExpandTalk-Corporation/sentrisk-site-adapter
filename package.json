@@ -53,10 +53,11 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.deno.config.ts && node scripts/deno-readme.mjs",
     "test": "vitest run",
+    "test:deno": "npx --yes deno@2.9.6 test --no-remote --no-npm --allow-read=dist/deno test/deno/vendor_test.ts",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run test:deno"
   },
   "dependencies": {
     "zod": "^3.23.8"
