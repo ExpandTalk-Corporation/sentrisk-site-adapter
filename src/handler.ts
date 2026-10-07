@@ -11,11 +11,12 @@ export interface HandlerOptions {
 }
 
 // Matched on the path suffix: the base path (e.g. /functions/v1/sentrisk-ci) is unknown.
-const ROUTE = /\/ci\/(health|posts|pages|resolve|patch|drafts|publish|new-page)(?:\/([^/]+))?\/?$/;
+const ROUTE = /\/ci\/(health|posts|pages|resolve|patch|drafts|publish|new-page|rules)(?:\/([^/]+))?\/?$/;
 const POST_ROUTES = new Set(['patch', 'drafts', 'publish', 'new-page']);
 const ROUTE_CAPABILITY: Record<string, Capability | null> = {
   health: null, posts: 'posts', pages: 'pages', resolve: 'resolve',
   patch: 'patch', drafts: 'drafts', publish: 'publish', 'new-page': 'new_page',
+  rules: 'rules',
 };
 
 function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
@@ -124,6 +125,11 @@ export function createSentriskHandler(opts: HandlerOptions): (req: Request) => P
           if (!body.success) throw new ContractError('invalid_body');
           if (!storage.createPage) throw new ContractError('not_supported');
           return json(201, await storage.createPage(body.data));
+        }
+        case 'rules': {
+          if (id !== undefined) throw new ContractError('not_found');
+          if (!storage.getRules) throw new ContractError('not_supported');
+          return json(200, await storage.getRules());
         }
       }
       throw new ContractError('not_found');
