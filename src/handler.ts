@@ -1,5 +1,8 @@
 import { constantTimeEqual } from './auth.js';
-import { CONTRACT_VERSION, DraftSchema, NewPageSchema, PatchSchema, type Capability, type Storage } from './contract.js';
+import {
+  CONTRACT_VERSION, DraftSchema, EXCERPTS_DEFAULT_LIMIT, EXCERPTS_MAX_LIMIT, NewPageSchema, PatchSchema,
+  SOURCE_QUERY_MAX_LENGTH, SOURCES_DEFAULT_LIMIT, SOURCES_MAX_LIMIT, type Capability, type Storage,
+} from './contract.js';
 import { ContractError, errorResponse, json } from './errors.js';
 import { ADAPTER_VERSION } from './version.js';
 
@@ -11,12 +14,12 @@ export interface HandlerOptions {
 }
 
 // Matched on the path suffix: the base path (e.g. /functions/v1/sentrisk-ci) is unknown.
-const ROUTE = /\/ci\/(health|posts|pages|resolve|patch|drafts|publish|new-page|rules)(?:\/([^/]+))?\/?$/;
+const ROUTE = /\/ci\/(health|posts|pages|resolve|patch|drafts|publish|new-page|rules|sources)(?:\/([^/]+)(?:\/(excerpts))?)?\/?$/;
 const POST_ROUTES = new Set(['patch', 'drafts', 'publish', 'new-page']);
 const ROUTE_CAPABILITY: Record<string, Capability | null> = {
   health: null, posts: 'posts', pages: 'pages', resolve: 'resolve',
   patch: 'patch', drafts: 'drafts', publish: 'publish', 'new-page': 'new_page',
-  rules: 'rules',
+  rules: 'rules', sources: 'sources',
 };
 
 function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
@@ -31,6 +34,12 @@ function decodeId(raw: string): string {
   } catch {
     throw new ContractError('invalid_body');
   }
+}
+
+function readQuery(url: URL): string {
+  const q = (url.searchParams.get('q') ?? '').trim();
+  if (!q || q.length > SOURCE_QUERY_MAX_LENGTH) throw new ContractError('invalid_body');
+  return q;
 }
 
 async function readJson(req: Request): Promise<unknown> {
@@ -55,6 +64,8 @@ export function createSentriskHandler(opts: HandlerOptions): (req: Request) => P
       const match = url.pathname.match(ROUTE);
       if (!match) throw new ContractError('not_found');
       const route = match[1] as string;
+      const sub = match[3];
+      if (sub !== undefined && route !== 'sources') throw new ContractError('not_found');
       if ((req.method === 'POST') !== POST_ROUTES.has(route)) throw new ContractError('not_found');
       if (storage.writeMode === 'queue' && (route === 'publish' || route === 'new-page')) throw new ContractError('queue_only');
       const capability = ROUTE_CAPABILITY[route];
@@ -130,6 +141,22 @@ export function createSentriskHandler(opts: HandlerOptions): (req: Request) => P
           if (id !== undefined) throw new ContractError('not_found');
           if (!storage.getRules) throw new ContractError('not_supported');
           return json(200, await storage.getRules());
+        }
+        case 'sources': {
+          if (!storage.searchSources || !storage.getSource || !storage.sourceExcerpts) throw new ContractError('not_supported');
+          if (id === undefined) {
+            const q = readQuery(url);
+            const limit = clampInt(url.searchParams.get('limit'), SOURCES_DEFAULT_LIMIT, 1, SOURCES_MAX_LIMIT);
+            return json(200, { items: (await storage.searchSources({ q, limit })).slice(0, limit) });
+          }
+          if (sub === 'excerpts') {
+            const q = readQuery(url);
+            const limit = clampInt(url.searchParams.get('limit'), EXCERPTS_DEFAULT_LIMIT, 1, EXCERPTS_MAX_LIMIT);
+            return json(200, { items: (await storage.sourceExcerpts(id, { q, limit })).slice(0, limit) });
+          }
+          const source = await storage.getSource(id);
+          if (!source) throw new ContractError('not_found');
+          return json(200, source);
         }
       }
       throw new ContractError('not_found');
