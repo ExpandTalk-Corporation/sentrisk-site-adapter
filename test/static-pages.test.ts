@@ -3,6 +3,7 @@ import { withStaticPages, type StaticPage } from '../src/static-pages.js';
 import { createMemoryStorage, samplePost } from '../src/testing.js';
 import { createSentriskHandler } from '../src/handler.js';
 import { runContractSuite } from '../src/contract-suite.js';
+import { withRules } from '../src/rules.js';
 
 const BASE_URL = 'https://example.com';
 const KEY = 'sk_ci_static_pages';
@@ -98,6 +99,16 @@ describe('withStaticPages', () => {
     const inner = createMemoryStorage({ posts: [samplePost()], capabilities: ['posts', 'resolve'] });
     const storage = withStaticPages(inner, PAGES, { baseUrl: BASE_URL });
     expect(storage.capabilities).toEqual(expect.arrayContaining(['posts', 'resolve', 'components']));
+  });
+
+  it('passes the rules of the inner storage through (site-wide, not per page)', async () => {
+    const inner = withRules(innerStorage(), { name: 'Regler', documents: [{ id: 'guide', title: 'Guide', markdown: '# Guide' }] });
+    const storage = withStaticPages(inner, PAGES, { baseUrl: BASE_URL });
+    expect(storage.capabilities).toContain('rules');
+    const handler = createSentriskHandler({ key: KEY, storage, platform: 'test' });
+    const res = await handler(new Request(BASE_URL + '/functions/v1/sentrisk-ci/ci/rules', { headers: { 'x-sentrisk-ci-key': KEY } }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).name).toBe('Regler');
   });
 
   it('runContractSuite passes against a handler built on withStaticPages', async () => {

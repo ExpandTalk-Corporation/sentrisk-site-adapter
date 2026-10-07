@@ -141,5 +141,11 @@ export function withStaticPages(inner: Storage, pages: StaticPage[], opts: { bas
     wrapped.createPage = (p: NewPage) => innerCreatePage(p);
   }
 
+  // Rules and sources are site-wide, not per page: pass them through unchanged.
+  if (inner.getRules) wrapped.getRules = inner.getRules.bind(inner);
+  if (inner.searchSources) wrapped.searchSources = inner.searchSources.bind(inner);
+  if (inner.getSource) wrapped.getSource = inner.getSource.bind(inner);
+  if (inner.sourceExcerpts) wrapped.sourceExcerpts = inner.sourceExcerpts.bind(inner);
+
   return wrapped;
 }
