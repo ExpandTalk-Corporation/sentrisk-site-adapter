@@ -1,10 +1,10 @@
 export type ErrorCode =
   | 'unauthorized' | 'not_found' | 'form_exists' | 'conflict'
-  | 'queue_only' | 'not_supported' | 'invalid_body' | 'internal';
+  | 'queue_only' | 'not_supported' | 'invalid_body' | 'source_blocked' | 'internal';
 
 const STATUS: Record<ErrorCode, number> = {
   unauthorized: 401, not_found: 404, form_exists: 409, conflict: 409,
-  queue_only: 405, not_supported: 405, invalid_body: 400, internal: 500,
+  queue_only: 405, not_supported: 405, invalid_body: 400, source_blocked: 403, internal: 500,
 };
 
 export class ContractError extends Error {
