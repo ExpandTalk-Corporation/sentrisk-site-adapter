@@ -48,6 +48,13 @@ describe('0.2.0 additions', () => {
     expect(DraftSchema.safeParse({ post_id: 'x', body_html: { SV: '<p>A</p>' } }).success).toBe(false);
     expect(DraftSchema.safeParse({ post_id: 'x', body_html: { sv: 1 } }).success).toBe(false);
   });
+  it('DraftSchema rejects an empty-string body_html value for a language', () => {
+    expect(DraftSchema.safeParse({ post_id: 'x', body_html: { sv: '' } }).success).toBe(false);
+  });
+  it('DraftSchema still accepts an empty-string expected.body_html value', () => {
+    const r = DraftSchema.parse({ post_id: 'x', body_html: { sv: '<p>A</p>' }, expected: { body_html: { sv: '' } } });
+    expect(r.expected?.body_html).toEqual({ sv: '' });
+  });
   it('source_blocked is 403', async () => {
     const res = errorResponse(new ContractError('source_blocked'));
     expect(res.status).toBe(403);

@@ -101,6 +101,20 @@ describe('withStaticPages', () => {
     expect(storage.capabilities).toEqual(expect.arrayContaining(['posts', 'resolve', 'components']));
   });
 
+  it('getPost: a static page includes h1 when the inner storage announces it, omits it otherwise', async () => {
+    const innerWithH1 = createMemoryStorage({
+      posts: [samplePost({ h1: 'Om oss' })],
+      capabilities: ['posts', 'patch', 'drafts', 'h1'],
+    });
+    const withH1 = withStaticPages(innerWithH1, PAGES, { baseUrl: BASE_URL });
+    const postWithH1 = await withH1.getPost('static:sv:/kontakt');
+    expect(postWithH1?.h1).toBe('');
+
+    const { storage } = setup();
+    const postWithoutH1 = await storage.getPost('static:sv:/kontakt');
+    expect(postWithoutH1).not.toHaveProperty('h1');
+  });
+
   it('passes the rules of the inner storage through (site-wide, not per page)', async () => {
     const inner = withRules(innerStorage(), { name: 'Regler', documents: [{ id: 'guide', title: 'Guide', markdown: '# Guide' }] });
     const storage = withStaticPages(inner, PAGES, { baseUrl: BASE_URL });

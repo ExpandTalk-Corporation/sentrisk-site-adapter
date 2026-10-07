@@ -63,6 +63,9 @@ export interface NewPageResult { page_id: string; post_type: string; publish_mod
 export const LANG_KEY = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/;
 export const MAX_BODY_HTML = 500_000;
 const BodyHtmlRecord = z.record(z.string().regex(LANG_KEY), z.string().max(MAX_BODY_HTML));
+// Drafts write whole bodies, so an empty string would silently erase the page body; expected.body_html
+// (the value SentriSK last saw) must keep allowing '' for a page that is genuinely empty.
+const DraftBodyHtmlRecord = z.record(z.string().regex(LANG_KEY), z.string().min(1).max(MAX_BODY_HTML));
 
 export const ExpectedSchema = z.object({
   title: z.string().optional(),
@@ -92,7 +95,7 @@ export const DraftSchema = z.object({
   enhancement_id: z.string().max(100).optional(),
   mode: z.enum(['new', 'overwrite', 'publish_now']).optional(),
   form_id: z.string().uuid().nullable().optional(),
-  body_html: BodyHtmlRecord.refine((r) => Object.keys(r).length > 0, 'body_html needs at least one language').optional(),
+  body_html: DraftBodyHtmlRecord.refine((r) => Object.keys(r).length > 0, 'body_html needs at least one language').optional(),
   expected: ExpectedSchema,
 });
 export type Draft = z.infer<typeof DraftSchema>;

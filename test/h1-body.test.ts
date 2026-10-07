@@ -140,6 +140,21 @@ describe('body', () => {
     expect((await post('/ci/drafts', { post_id: 'sv:/sv/ledung', body_html: { sv: '<p>A</p>' } })).status).toBe(405);
   });
 
+  it('body_html with an empty string value is 400 invalid_body, not an erased body', async () => {
+    const { post, table } = setup();
+    const res = await post('/ci/drafts', { post_id: 'sv:/sv/ledung', body_html: { sv: '' } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('invalid_body');
+    expect(table.rows[0]?.body_sv).toBe('<p>Ledungen var omstridd.</p>');
+  });
+
+  it('expected.body_html with an empty string value still passes schema (guards a page expected to be empty)', async () => {
+    const { post } = setup();
+    const res = await post('/ci/drafts', { post_id: 'sv:/sv/ledung', body_html: { sv: '<p>New</p>' }, expected: { body_html: { sv: '' } } });
+    // body_sv is not actually empty, so this proves the schema let '' through and the conflict guard caught it.
+    expect(res.status).toBe(409);
+  });
+
   it('body_html is stored exactly as sent (an existing form marker is the caller\'s responsibility)', async () => {
     const { storage, proposals } = setup();
     await storage.createDraft({ post_id: 'sv:/sv/ledung', body_html: { sv: '<p>A</p>\n\n' + formMarker(FORM) } });

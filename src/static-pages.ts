@@ -57,7 +57,7 @@ export function withStaticPages(inner: Storage, pages: StaticPage[], opts: { bas
 
   function detail(p: StaticPage): PostDetail {
     const components: ComponentRef[] = p.slots.map((slot) => ({ type: 'form', placement: 'slot', slot }));
-    return { ...summary(p), content: '', excerpt: '', components };
+    return { ...summary(p), content: '', excerpt: '', components, ...(inner.capabilities.includes('h1') ? { h1: '' } : {}) };
   }
 
   const byId = new Map(pages.map((p) => [staticId(p.lang, p.path), p]));
