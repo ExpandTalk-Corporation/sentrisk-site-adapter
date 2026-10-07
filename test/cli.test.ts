@@ -32,6 +32,16 @@ describe('init', () => {
     expect(readFileSync(join(dir, 'supabase/functions/sentrisk-ci/index.ts'), 'utf8')).toContain('--no-verify-jwt');
   });
 
+  it('0.2.0 templates mention rules, sources and the vendored build', async () => {
+    const dir = siteDir();
+    await runInit({ dir, log: quiet });
+    expect(readFileSync(join(dir, 'AGENTS.md'), 'utf8')).toContain('withRules');
+    const fn = readFileSync(join(dir, 'supabase/functions/sentrisk-ci/index.ts'), 'utf8');
+    expect(fn).toContain('@sentrisk/site-adapter@^0.2.0');
+    expect(fn).not.toContain('@^0.1.0');
+    expect(fn).toContain('./vendor/site-adapter/mod.js');
+  });
+
   it('appends to an existing CLAUDE.md without touching its content', async () => {
     const dir = siteDir();
     writeFileSync(join(dir, 'CLAUDE.md'), '# Site rules\n\nKeep it honest.\n');
