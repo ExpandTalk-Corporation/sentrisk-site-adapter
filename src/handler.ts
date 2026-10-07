@@ -115,6 +115,11 @@ export function createSentriskHandler(opts: HandlerOptions): (req: Request) => P
           if (id === undefined) throw new ContractError('not_found');
           const body = PatchSchema.safeParse(await readJson(req));
           if (!body.success) throw new ContractError('invalid_body');
+          if (body.data.h1 !== undefined && !storage.capabilities.includes('h1')) throw new ContractError('not_supported');
+          // expected.h1 / expected.body_html are part of the shared ExpectedSchema and so can be sent
+          // on a patch even though patch has no body_html field of its own; gate them the same way.
+          if (body.data.expected?.h1 !== undefined && !storage.capabilities.includes('h1')) throw new ContractError('not_supported');
+          if (body.data.expected?.body_html !== undefined && !storage.capabilities.includes('body')) throw new ContractError('not_supported');
           const result = await storage.patch(id, body.data);
           return json('queued' in result ? 202 : 200, result);
         }
@@ -122,6 +127,15 @@ export function createSentriskHandler(opts: HandlerOptions): (req: Request) => P
           if (id !== undefined) throw new ContractError('not_found');
           const body = DraftSchema.safeParse(await readJson(req));
           if (!body.success) throw new ContractError('invalid_body');
+          if (body.data.expected?.h1 !== undefined && !storage.capabilities.includes('h1')) throw new ContractError('not_supported');
+          const bodyHtml = body.data.body_html;
+          if (bodyHtml !== undefined) {
+            if (!storage.capabilities.includes('body')) throw new ContractError('not_supported');
+            // body_html replaces whole bodies; mixing it with content or a form change is ambiguous.
+            if (body.data.content !== undefined || body.data.form_id !== undefined) throw new ContractError('invalid_body');
+            if (Object.keys(bodyHtml).some((lang) => !storage.languages.includes(lang))) throw new ContractError('invalid_body');
+          }
+          if (body.data.expected?.body_html !== undefined && !storage.capabilities.includes('body')) throw new ContractError('not_supported');
           const result = await storage.createDraft(body.data);
           return json('queued' in result ? 202 : 201, result);
         }

@@ -16,7 +16,7 @@ export interface Table {
 export interface ProposalInput { post_id: string; lang: string; fields: Row; original: Row; enhancement_id: string | null }
 export interface ProposalStore { insert(p: ProposalInput): Promise<string> }
 
-export interface LanguageColumns { url: string; title: string; seo_title: string; meta_description: string; content?: string }
+export interface LanguageColumns { url: string; title: string; seo_title: string; meta_description: string; content?: string; h1?: string }
 
 export interface TableStorageConfig {
   table: Table;
@@ -28,6 +28,9 @@ export interface TableStorageConfig {
   modified?: string;
   type?: string;
   slots?: (row: Row, lang: string) => string[];
+  // Opt in to the 'body' capability: SentriSK may propose whole page bodies (drafts with body_html).
+  // Requires a content column for every language.
+  body?: boolean;
 }
 
 const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
@@ -59,7 +62,16 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
     ...langs.flatMap((l) => Object.values(cols(l)).filter((c): c is string => typeof c === 'string')),
   ]);
   const hasComponents = langs.some((l) => !!cols(l).content) || !!cfg.slots;
-  const capabilities: Capability[] = ['posts', 'pages', 'resolve', 'patch', 'drafts', ...(hasComponents ? (['components'] as const) : [])];
+  const h1Langs = langs.filter((l) => !!cols(l).h1);
+  if (h1Langs.length > 0 && h1Langs.length !== langs.length) throw new Error('h1 must be mapped for every language or for none');
+  const hasH1 = h1Langs.length > 0;
+  if (cfg.body && langs.some((l) => !cols(l).content)) throw new Error('body: true requires a content column for every language');
+  const capabilities: Capability[] = [
+    'posts', 'pages', 'resolve', 'patch', 'drafts',
+    ...(hasComponents ? (['components'] as const) : []),
+    ...(hasH1 ? (['h1'] as const) : []),
+    ...(cfg.body ? (['body'] as const) : []),
+  ];
 
   const makeId = (lang: string, row: Row) => `${lang}:${str(row[cfg.key])}`;
   const absUrl = (path: string) => new URL(path, cfg.baseUrl).toString();
@@ -96,10 +108,16 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
 
   function checkExpected(row: Row, c: LanguageColumns, expected: Expected) {
     if (!expected) return;
-    const fields: Array<[keyof NonNullable<Expected>, string]> = [['title', c.title], ['seo_title', c.seo_title], ['meta_description', c.meta_description]];
+    const fields: Array<['title' | 'seo_title' | 'meta_description' | 'h1', string]> = [['title', c.title], ['seo_title', c.seo_title], ['meta_description', c.meta_description]];
+    if (c.h1) fields.push(['h1', c.h1]);
     for (const [field, col] of fields) {
       const want = expected[field];
       if (want !== undefined && want !== str(row[col])) throw new ContractError('conflict');
+    }
+    for (const [lang, want] of Object.entries(expected.body_html ?? {})) {
+      const col = cfg.languages[lang]?.content;
+      if (!col) throw new ContractError('invalid_body');
+      if (want !== str(row[col])) throw new ContractError('conflict');
     }
   }
 
@@ -164,6 +182,7 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
         ...summary(row, lang),
         content,
         excerpt: stripTags(content).replace(/\s+/g, ' ').trim().slice(0, 300),
+        ...(c.h1 ? { h1: str(row[c.h1]) } : {}),
         components: [
           ...parseFormMarkers(content).map((form_id) => ({ type: 'form' as const, placement: 'inline' as const, form_id })),
           ...(cfg.slots?.(row, lang) ?? []).map((slot) => ({ type: 'form' as const, placement: 'slot' as const, slot })),
@@ -206,6 +225,10 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
       const updated: PatchField[] = [];
       if (p.seo_title !== undefined && p.seo_title !== str(row[c.seo_title])) { changes[c.seo_title] = p.seo_title; updated.push('seo_title'); }
       if (p.meta_description !== undefined && p.meta_description !== str(row[c.meta_description])) { changes[c.meta_description] = p.meta_description; updated.push('meta_description'); }
+      if (p.h1 !== undefined) {
+        if (!c.h1) throw new ContractError('not_supported');
+        if (p.h1 !== str(row[c.h1])) { changes[c.h1] = p.h1; updated.push('h1'); }
+      }
       if (p.form_id !== undefined) {
         if (!c.content) throw new ContractError('not_supported');
         const next = applyFormChange(str(row[c.content]), p.form_id, p.replace_form ?? false);
@@ -230,6 +253,18 @@ export function createTableStorage(cfg: TableStorageConfig): Storage {
         let html = d.content ?? str(row[c.content]);
         if (d.form_id !== undefined) html = applyFormChange(html, d.form_id, false).html;
         if (html !== str(row[c.content])) changes[c.content] = html;
+      }
+      if (d.body_html) {
+        // Defence in depth: the handler already gates body_html on the 'body' capability and on
+        // valid languages, but createDraft is also called directly (tests, wrappers), so repeat it here.
+        if (!cfg.body) throw new ContractError('not_supported');
+        if (d.content !== undefined || d.form_id !== undefined) throw new ContractError('invalid_body');
+        for (const [l, html] of Object.entries(d.body_html)) {
+          const lc = cfg.languages[l];
+          if (!lc?.content) throw new ContractError('invalid_body');
+          if (row[lc.url] == null || row[lc.url] === '') throw new ContractError('not_found');
+          if (html !== str(row[lc.content])) changes[lc.content] = html;
+        }
       }
       const done: DraftResult = { draft_id: d.post_id, original_post_id: d.post_id, mode: 'overwrite' };
       if (Object.keys(changes).length === 0) return done;

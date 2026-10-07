@@ -26,9 +26,11 @@ export function createMemoryStorage(opts: { posts: PostDetail[]; writeMode?: Wri
     if (!p) throw new ContractError('not_found');
     return p;
   };
+  const capabilities = opts.capabilities ?? (writeMode === 'queue' ? ALL.filter((c) => c !== 'publish' && c !== 'new_page') : ALL);
   const withComponents = (p: PostDetail): PostDetail => ({
     ...structuredClone(p),
     components: parseFormMarkers(p.content).map((form_id) => ({ type: 'form' as const, placement: 'inline' as const, form_id })),
+    ...(capabilities.includes('h1') ? { h1: p.h1 ?? '' } : {}),
   });
   const queue = (post_id: string, fields: Record<string, unknown>) => {
     const id = `p${proposals.length + 1}`;
@@ -39,7 +41,7 @@ export function createMemoryStorage(opts: { posts: PostDetail[]; writeMode?: Wri
   return {
     name: 'memory',
     writeMode,
-    capabilities: opts.capabilities ?? (writeMode === 'queue' ? ALL.filter((c) => c !== 'publish' && c !== 'new_page') : ALL),
+    capabilities,
     languages: [...new Set(posts.map((p) => p.lang))],
     proposals,
     async listPosts({ page, perPage, type, lang }) {
@@ -65,6 +67,7 @@ export function createMemoryStorage(opts: { posts: PostDetail[]; writeMode?: Wri
       const updated: PatchField[] = [];
       if (patch.seo_title !== undefined && patch.seo_title !== p.seo_title) { fields.seo_title = patch.seo_title; updated.push('seo_title'); }
       if (patch.meta_description !== undefined && patch.meta_description !== p.meta_description) { fields.meta_description = patch.meta_description; updated.push('meta_description'); }
+      if (patch.h1 !== undefined && patch.h1 !== (p.h1 ?? '')) { fields.h1 = patch.h1; updated.push('h1'); }
       if (patch.form_id !== undefined) {
         const r = applyFormChange(p.content, patch.form_id, patch.replace_form ?? false);
         if (r.changed) { fields.content = r.html; updated.push('form'); }
@@ -85,7 +88,17 @@ export function createMemoryStorage(opts: { posts: PostDetail[]; writeMode?: Wri
         if (d.form_id !== undefined) html = applyFormChange(html, d.form_id, false).html;
         fields.content = html;
       }
-      if (writeMode === 'queue') return queue(d.post_id, fields);
+      // body_html: one body per language; another language is the paired post. Queued as body_{lang}.
+      const queued: Record<string, unknown> = { ...fields };
+      const bodies: Array<[PostDetail, string]> = [];
+      for (const [lang, html] of Object.entries(d.body_html ?? {})) {
+        const target = lang === p.lang ? p : posts.find((x) => x.id === p.pair_id && x.lang === lang);
+        if (!target) throw new ContractError('not_found');
+        queued[`body_${lang}`] = html;
+        bodies.push([target, html]);
+      }
+      if (writeMode === 'queue') return queue(d.post_id, queued);
+      for (const [target, html] of bodies) target.content = html;
       Object.assign(p, fields);
       return { draft_id: p.id, original_post_id: p.id, mode: 'overwrite' };
     },
